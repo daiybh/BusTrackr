@@ -895,27 +895,29 @@
     }
   }
 
-  // ---------- 附近站点 ----------
+  // ---------- 常用站点 ----------
+  // 上游「附近站点」写死上海坐标、且成都接口不按坐标算距离（distance 恒为 -1），
+  // 本地改为固定的常用站列表，点击直接打开站点枢纽面板。
+  const FAV_STOPS = [
+    { name: "澳洲湾广场", note: "X06 · X14 · X106（新都k6）" },
+    { name: "香城小学", note: "X01 · X05 · X06 · X09 · X10 · X106" },
+  ];
+
   async function loadNearby() {
-    try {
-      const r = await api(`/api/nearby?cityId=${S.cityId}&lat=31.2304&lng=121.4737&limit=5`);
-      const box = $("nearbyList");
-      box.innerHTML = "";
-      for (const st of r.stops || []) {
-        const item = el("div", "nearby-item");
-        const lineNames = (st.lines || []).map((l) => l.name).slice(0, 4).join(" · ");
-        item.innerHTML = `
-          <div class="nearby-name">
-            <span>${esc(st.sn)}</span>
-            <span class="nearby-dist">${st.distance != null ? Math.round(st.distance) + "m" : ""}</span>
-          </div>
-          <div class="nearby-lines">${esc(lineNames || "—")}${(st.subwayLines || []).length ? " · 🚇 " + st.subwayLines.map((m) => m.shortName).join("/") : ""}</div>
-        `;
-        item.onclick = () => openStop(st);
-        box.appendChild(item);
-      }
-    } catch (e) {
-      $("nearbyList").innerHTML = `<div class="search-hint">附近站点加载失败：${esc(e.message)}</div>`;
+    const box = $("nearbyList");
+    if (!box) return;
+    box.innerHTML = "";
+    for (const f of FAV_STOPS) {
+      const item = el("div", "nearby-item");
+      item.innerHTML = `
+        <div class="nearby-name">
+          <span>${esc(f.name)}</span>
+          <span class="nearby-dist">查线路 ›</span>
+        </div>
+        <div class="nearby-lines">${esc(f.note)}</div>
+      `;
+      item.onclick = () => quickStop(f.name);
+      box.appendChild(item);
     }
   }
 
@@ -1468,8 +1470,6 @@
 
     $("hubClose").onclick = () => ($("hubModal").hidden = true);
     $("hubModal").querySelector(".modal-mask").onclick = () => ($("hubModal").hidden = true);
-    $("nearbyRefresh").onclick = loadNearby;
-
     // 地铁线网图
     if (window.MetroMap) {
       MetroMap.bindSearch((q) => doSearch(q));
