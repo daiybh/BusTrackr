@@ -20,6 +20,9 @@
     lastFetch: 0,
   };
 
+  // ---------- 本地定制：默认 成都 · X106 · 澳洲湾广场 ----------
+  const LOCAL = { cityId: "007", lineQuery: "x106", defaultStation: "澳洲湾广场" };
+
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, html) => {
     const n = document.createElement(tag);
@@ -232,6 +235,7 @@
       S.searchResults = r;
       renderSearch(r, q);
       hint.textContent = `匹配到 ${r.lines.length} 条线路 · ${r.stations.length} 个站点`;
+      return r;
     } catch (e) {
       hint.textContent = `搜索失败：${e.message}`;
     }
@@ -919,7 +923,14 @@
   function renderQuick() {
     const box = $("quickList");
     box.innerHTML = "";
+    // 本地定制：成都 X106 双向 + 两个常用站（澳洲湾广场 / 香城小学）排在最前
     const items = [
+      { label: "X106 澳洲湾 · 正向", run: () => quickLine(LOCAL.lineQuery, 0, "澳洲湾广场") },
+      { label: "X106 澳洲湾 · 反向", run: () => quickLine(LOCAL.lineQuery, 1, "澳洲湾广场") },
+      { label: "X106 香城小学 · 正向", run: () => quickLine(LOCAL.lineQuery, 0, "香城小学") },
+      { label: "X106 香城小学 · 反向", run: () => quickLine(LOCAL.lineQuery, 1, "香城小学") },
+      { label: "澳洲湾广场站", run: () => quickStop("澳洲湾广场") },
+      { label: "香城小学站", run: () => quickStop("香城小学") },
       { label: "上海 71路", city: "034", q: "71" },
       { label: "上海 37路", city: "034", q: "37" },
       { label: "北京 1路", city: "027", q: "1" },
@@ -929,6 +940,10 @@
     for (const it of items) {
       const chip = el("div", "quick-chip", esc(it.label));
       chip.onclick = () => {
+        if (it.run) {
+          it.run();
+          return;
+        }
         S.cityId = it.city;
         renderCities();
         $("searchInput").value = it.q;
@@ -936,6 +951,69 @@
       };
       box.appendChild(chip);
     }
+  }
+
+  function ensureLocalCity() {
+    if (S.cityId === LOCAL.cityId) return;
+    S.cityId = LOCAL.cityId;
+    renderCities();
+    loadNearby();
+  }
+
+  async function quickLine(query, dir, waitStation) {
+    ensureLocalCity();
+    try {
+      const r = await api(`/api/search?cityId=${S.cityId}&q=${encodeURIComponent(query)}`);
+      const line = (r.lines || [])[0];
+      if (!line) {
+        showToast(`查不到线路「${query}」`);
+        return;
+      }
+      let target = line;
+      if (dir === 1) {
+        const rev = (line.directions || []).find(
+          (d) => d.direction === 1 || /-1$/.test(String(d.lineId))
+        );
+        if (rev) {
+          target = { ...line, lineId: rev.lineId, direction: 1, startSn: rev.startSn, endSn: rev.endSn };
+        }
+      }
+      $("searchInput").value = query;
+      document.querySelectorAll("#viewModeSeg .seg-btn").forEach((b) => b.classList.remove("active"));
+      await selectLine(target);
+      await focusStation(waitStation);
+    } catch (e) {
+      showToast(`线路打开失败：${e.message}`);
+    }
+  }
+
+  async function quickStop(name) {
+    ensureLocalCity();
+    try {
+      const r = await api(`/api/search?cityId=${S.cityId}&q=${encodeURIComponent(name)}`);
+      const list = r.stations || [];
+      const st = list.find((s) => s.sn === name) || list[0];
+      if (!st) {
+        showToast(`查不到站点「${name}」`);
+        return;
+      }
+      await openStop(st);
+    } catch (e) {
+      showToast(`站点查询失败：${e.message}`);
+    }
+  }
+
+  // 把候车站切到指定站名
+  async function focusStation(name) {
+    const stations = (S.line && S.line.stations) || [];
+    const hit = stations.find((s) => s.sn === name);
+    if (!hit) return;
+    S.targetOrder = hit.order;
+    renderWaitingSelect();
+    await refreshRealtime();
+    renderRoute();
+    renderRadar();
+    saveSession();
   }
 
   // ---------- 视图切换 ----------
@@ -1314,6 +1392,8 @@
       const sess = loadJSON(SESSION_KEY, null);
       if (sess?.cityId && S.cities.some((c) => c.cityId === sess.cityId)) {
         S.cityId = sess.cityId;
+      } else if (S.cities.some((c) => c.cityId === LOCAL.cityId)) {
+        S.cityId = LOCAL.cityId;
       } else if (S.cities.length) {
         S.cityId = S.cities.find((c) => c.hot)?.cityId || S.cities[0].cityId;
       }
@@ -1466,9 +1546,11 @@
         }
       });
     } else {
-      doSearch("71").then(() => {
-        const first = $("searchResults").querySelector(".result-item");
-        if (first) first.click();
+      // 本地定制：首次打开直接落在 成都 · X106 · 澳洲湾广场
+      doSearch(LOCAL.lineQuery).then((r) => {
+        const line = r && r.lines && r.lines[0];
+        if (!line) return;
+        selectLine(line).then(() => focusStation(LOCAL.defaultStation));
       });
     }
   }

@@ -1139,3 +1139,9 @@ button, select, input {
   body, html { overflow: auto; }
   .panel-left, .panel-right { max-height: 320px; }
 }
+
+/* ---- 窄屏修正（本地补充）：走向图面板太矮时站名被裁掉 ---- */
+@media (max-width: 760px) {
+  .panel-center { min-height: 430px; }
+  .panel-center .route-stage { min-height: 260px; }
+}
