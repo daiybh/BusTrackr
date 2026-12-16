@@ -923,22 +923,18 @@
   function renderQuick() {
     const box = $("quickList");
     box.innerHTML = "";
-    // 本地定制：成都 X106 双向 + 两个常用站（澳洲湾广场 / 香城小学）排在最前
+    // 本地定制：成都 X106，方向用「开往终点」表达，避免正/反向混淆
     const items = [
-      { label: "X106 澳洲湾 · 正向", run: () => quickLine(LOCAL.lineQuery, 0, "澳洲湾广场") },
-      { label: "X106 澳洲湾 · 反向", run: () => quickLine(LOCAL.lineQuery, 1, "澳洲湾广场") },
-      { label: "X106 香城小学 · 正向", run: () => quickLine(LOCAL.lineQuery, 0, "香城小学") },
-      { label: "X106 香城小学 · 反向", run: () => quickLine(LOCAL.lineQuery, 1, "香城小学") },
-      { label: "澳洲湾广场站", run: () => quickStop("澳洲湾广场") },
-      { label: "香城小学站", run: () => quickStop("香城小学") },
-      { label: "上海 71路", city: "034", q: "71" },
-      { label: "上海 37路", city: "034", q: "37" },
-      { label: "北京 1路", city: "027", q: "1" },
-      { label: "人民广场枢纽", city: "034", q: "人民广场" },
-      { label: "陆家嘴", city: "034", q: "陆家嘴" },
+      { label: "开往传化 · 澳洲湾", title: "X106 开往传化国际新城②（27站），候车站 20. 澳洲湾广场", run: () => quickLine(LOCAL.lineQuery, 0, "澳洲湾广场") },
+      { label: "开往成怡嘉苑 · 澳洲湾", title: "X106 开往成怡嘉苑（29站），候车站 9. 澳洲湾广场", run: () => quickLine(LOCAL.lineQuery, 1, "澳洲湾广场") },
+      { label: "开往传化 · 香城小学", title: "X106 开往传化国际新城②（27站），候车站 13. 香城小学", run: () => quickLine(LOCAL.lineQuery, 0, "香城小学") },
+      { label: "开往成怡嘉苑 · 香城小学", title: "X106 开往成怡嘉苑（29站），候车站 17. 香城小学", run: () => quickLine(LOCAL.lineQuery, 1, "香城小学") },
+      { label: "澳洲湾广场站", title: "查看澳洲湾广场站经过的线路", run: () => quickStop("澳洲湾广场") },
+      { label: "香城小学站", title: "查看香城小学站经过的线路", run: () => quickStop("香城小学") },
     ];
     for (const it of items) {
       const chip = el("div", "quick-chip", esc(it.label));
+      if (it.title) chip.title = it.title;
       chip.onclick = () => {
         if (it.run) {
           it.run();
